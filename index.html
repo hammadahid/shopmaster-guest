@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en" data-feed="https://gist.github.com/hammadahid/c68745cea34311b482e119e4bc8191db/raw/prices.json">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopMaster · Price check</title>
+<style>
+  * {
+    box-sizing: border-box
+  }
+
+  body {
+    margin: 0;
+    background: #f5f6f0;
+    color: #143c33;
+    font: 16px system-ui, sans-serif
+  }
+
+  main {
+    max-width: 740px;
+    margin: auto;
+    padding: 24px 16px
+  }
+
+  header {
+    background: #103e35;
+    color: white;
+    padding: 24px;
+    border-radius: 24px
+  }
+
+  .row,
+  article,
+  .brand,
+  button,
+  label {
+    display: flex;
+    align-items: center;
+    gap: 10px
+  }
+
+  .row,
+  article {
+    justify-content: space-between
+  }
+
+  .brand {
+    font-weight: 750;
+    font-size: 19px;
+    letter-spacing: -.6px
+  }
+
+  svg {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round
+  }
+
+  .brand svg {
+    color: #c9ef82;
+    width: 30px;
+    height: 30px
+  }
+
+  button {
+    cursor: pointer;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    background: #ffffff19;
+    border: 1px solid #ffffff44;
+    color: white;
+    border-radius: 12px;
+    padding: 12px
+  }
+
+  button:active {
+    background: #ffffff35
+  }
+
+  h1 {
+    font-size: clamp(28px, 6vw, 40px);
+    letter-spacing: -1.6px;
+    margin: 28px 0 16px
+  }
+
+  label {
+    background: white;
+    border-radius: 14px;
+    padding: 0 16px;
+    color: #497264
+  }
+
+  label:focus-within {
+    outline: 3px solid #beeb76
+  }
+
+  input {
+    width: 100%;
+    font: inherit;
+    font-size: 18px;
+    padding: 17px 0;
+    border: none;
+    outline: none;
+    color: #133f34;
+    min-width: 0
+  }
+
+  #status {
+    font-size: 13px;
+    color: #c6e7d9;
+    margin-top: 14px
+  }
+
+  #status.warn {
+    color: #ffdc94
+  }
+
+  nav {
+    padding: 24px 0 16px
+  }
+
+  nav button {
+    background: white;
+    color: #355d50;
+    border-color: #d4dfd7
+  }
+
+  nav button[aria-pressed=true] {
+    background: #d6efba;
+    border-color: #90b576;
+    color: #193d22
+  }
+
+  #list {
+    background: white;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px #16403208
+  }
+
+  article {
+    padding: 18px 20px;
+    border-bottom: 1px solid #edf0e9
+  }
+
+  article:last-child {
+    border: 0
+  }
+
+  article div {
+    overflow-wrap: anywhere;
+    font-size: 18px;
+    font-weight: 650;
+    min-width: 0
+  }
+
+  small {
+    display: block;
+    font-size: 13px;
+    color: #25704d;
+    margin-top: 5px;
+    font-weight: 500
+  }
+
+  small.out {
+    color: #ad4529
+  }
+
+  strong {
+    font-size: 22px;
+    letter-spacing: -.6px;
+    white-space: nowrap
+  }
+
+  p {
+    text-align: center;
+    padding: 32px 16px;
+    color: #526860
+  }
+
+  @media(max-width:480px) {
+    main {
+      padding: 12px
+    }
+
+    header,
+    article {
+      padding: 16px
+    }
+
+    strong {
+      font-size: 19px
+    }
+  }
+</style>
+<main>
+  <header>
+    <div class="row">
+      <div class="brand"><svg viewBox="0 0 24 24">
+          <path d="M3 10l2-7h14l2 7a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M5 14v7h14v-7M10 21v-5h4v5" />
+        </svg>ShopMaster</div>
+      <button id="refresh"><svg viewBox="0 0 24 24">
+          <path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6" />
+        </svg>Refresh</button>
+    </div>
+    <h1>Prices &amp; stock</h1>
+    <label><svg viewBox="0 0 24 24">
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15 15 6 6" />
+      </svg>
+      <input type="search" id="search" aria-label="Search products" placeholder="Type a product name"
+        autocomplete="off"></label>
+    <div id="status" role="status">Checking for prices…</div>
+  </header>
+  <nav class="row"><b id="count" aria-live="polite"></b><button id="stock" aria-pressed="false">In stock only</button>
+  </nav>
+  <section id="list"></section>
+</main>
+<script>
+  const el = id => document.getElementById(id), search = el('search'), stock = el('stock'), refresh = el('refresh');
+  let cache = null, only = false;
+  const valid = items => Array.isArray(items) && items.every(i => i && typeof i.name === 'string' && Number.isFinite(i.price) && i.price >= 0 && Number.isSafeInteger(i.quantity) && i.quantity >= 0);
+  try {const saved = JSON.parse(localStorage.getItem('shopmaster-v2')); if (saved && valid(saved.items) && saved.at) cache = saved} catch { }
+  const currency = new Intl.NumberFormat('en-NG', {style: 'currency', currency: 'NGN', minimumFractionDigits: 0, maximumFractionDigits: 2});
+  function node(tag, text) {const n = document.createElement(tag); n.textContent = text; return n}
+  function render() {
+    const words = search.value.toLowerCase().trim().split(/\s+/);
+    const rows = (cache?.items || []).filter(i => (!only || i.quantity > 0) && words.every(w => i.name.toLowerCase().includes(w)));
+    el('count').textContent = rows.length + (rows.length === 1 ? ' product' : ' products');
+    const list = el('list'); list.replaceChildren();
+    if (!rows.length) list.append(node('p', !cache ? 'No saved prices yet. Connect to the shop and tap Refresh.' : !cache.items.length ? 'No products yet. Prices will appear when stock is added.' : 'No matches. Try a shorter name or show all products.'));
+    for (const item of rows) {
+      const row = node('article', ''), name = node('div', item.name), badge = node('small', item.quantity ? item.quantity + ' left' : '0 left · Out of stock');
+      if (!item.quantity) badge.className = 'out';
+      name.append(badge); row.append(name, node('strong', currency.format(item.price))); list.append(row)
+    }
+  }
+  async function load() {
+    if (refresh.disabled) return;
+    refresh.disabled = true;
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 8000);
+    let offline = false;
+    try {
+      const response = await fetch(document.documentElement.dataset.feed, {cache: 'no-store', signal: controller.signal});
+      if (!response.ok) throw Error();
+      const items = await response.json(); if (!valid(items)) throw Error();
+      cache = {items, at: new Date().toLocaleString()};
+      try {localStorage.setItem('shopmaster-v2', JSON.stringify(cache))} catch { }
+    } catch {offline = true}
+    clearTimeout(timer); refresh.disabled = false;
+    el('status').className = offline ? 'warn' : '';
+    el('status').textContent = (offline ? 'Offline · Prices and quantities may have changed. ' : '') + (cache ? 'Last checked ' + cache.at : 'Reconnect to refresh.');
+    render()
+  }
+  stock.onclick = () => {only = !only; stock.setAttribute('aria-pressed', String(only)); render()};
+  search.oninput = render; refresh.onclick = load; window.addEventListener('online', load);
+  document.addEventListener('visibilitychange', () => {if (!document.hidden) load()});
+  setInterval(() => {if (!document.hidden) load()}, 15000);
+  load();
+</script>
+
+</html>
